@@ -8,12 +8,12 @@
 
 .equ var_timer_seconds = 0x0100                   ; Address of variable timer_seconds
 .equ timestamp_green1 = 0                         ; First set of green lights 
-.equ timestamp_yellow1 = 10                       ; Swaps to yellow
-.equ timestamp_red1 = 12                          ; Swaps to red
-.equ timestamp_green2 = 13                        ; Second set of green lights
-.equ timestamp_yellow2 = 23                       ; Swaps to yellow
-.equ timestamp_red2 = 25                          ; Swaps to red
-.equ timestamp_reset = 26                         ; Timer resets after this number of seconds
+.equ timestamp_yellow1 = 5                        ; Swaps to yellow
+.equ timestamp_red1 = 7                           ; Swaps to red
+.equ timestamp_green2 = 10                         ; Second set of green lights
+.equ timestamp_yellow2 = 15                       ; Swaps to yellow
+.equ timestamp_red2 = 17                          ; Swaps to red
+.equ timestamp_reset = 20                         ; Timer resets after this number of seconds
 
 ; Pins
 ; ----------------------------------------------------------------------
@@ -61,9 +61,10 @@ main:
 
           clr       r16                           ; Set r16=0
           sts       var_timer_seconds,r16         ; Init var_timer_seconds to 0
+          call      update_lights                 ; Set initial state of lights
           sei                                     ; Enable global interrupts
 end_main:
-          rjmp      end_main
+          rjmp      end_main                      ; Infinite loop, awaiting interrupts
 
 ; ----------------------------------------------------------------------
 input_setup:
@@ -81,7 +82,7 @@ input_setup:
           ldi       r16,0b11                      ; INT0 rising edge trigger
           ori       r16,(1<<ISC11)                ; INT1 falling edge trigger
           sts       EICRA,r16
-          ret
+          ret                                     ; Return from input setup
 
 ; ----------------------------------------------------------------------
 output_setup:
@@ -138,7 +139,7 @@ output_setup:
           sbi       DDRD,DDD7
           cbi       PORTD,PD7
 
-          ret
+          ret                                     ; Return from output_setup
 
 ; ----------------------------------------------------------------------
 timer1_setup:
@@ -162,7 +163,7 @@ timer1_setup:
           ldi       r16,(1<<OCIE1A)
           sts       TIMSK1,r16                    ; Enable CTC interrupts
 
-          ret                                     ; Return for timer1_setup
+          ret                                     ; Return from timer1_setup
 
 ; ----------------------------------------------------------------------
 update_timer:
@@ -179,50 +180,112 @@ update_timer_skip_reset:
 
           pop       r16                           ; Pop old flags stored on stack
           out       SREG,r16                      ; Restore flags
-          ret
+          ret                                     ; Return from update_timer
 
 ; ----------------------------------------------------------------------
 btn_left:
-          reti                                    ; Left crosswalk button
+          reti                                    ; Return from btn_left
 
 ; ----------------------------------------------------------------------
 btn_right:
-          reti                                    ; Right crosswalk button
+          reti                                    ; Return from btn_right
+
+; ----------------------------------------------------------------------
+clear_lights:
+          ; Turns all lights off
+          cbi       PORTC,PC0
+          cbi       PORTC,PC1
+          cbi       PORTC,PC2
+          cbi       PORTC,PC3
+          cbi       PORTC,PC4
+          cbi       PORTC,PC5
+          cbi       PORTB,PB0
+          cbi       PORTB,PB1
+          cbi       PORTB,PB2
+          cbi       PORTB,PB3
+          cbi       PORTB,PB4
+          ;cbi       PORTB,PB6
+          cbi       PORTD,PD5
+          cbi       PORTD,PD4
+          cbi       PORTD,PD6
+          cbi       PORTD,PD7
+          ret                                     ; Return from clear_lights  
 
 ; ----------------------------------------------------------------------
 update_lights:
           in        r16,SREG                      ; Save flags since they are altered below
           push      r16                           ; Push flags to stack
           lds       r16,var_timer_seconds         ; Get current value of var_timer_seconds
-update_lights_green1:
-          
-update_lights_yellow1:
 
-update_lights_red1:
+          cpi       r16,timestamp_green1          ; if (timer_seconds == timestamp_green1)
+          breq      update_lights_green1          ; Skip to update_lights_green1
+
+          cpi       r16,timestamp_yellow1         ; if (timer_seconds == timestamp_yellow1)
+          breq      update_lights_yellow1         ; Skip to update_lights_yellow1
+
+          cpi       r16,timestamp_red1            ; if (timer_seconds == timestamp_red1)
+          breq      update_lights_allred            ; Skip to update_lights_red1
+
+          cpi       r16,timestamp_green2          ; if (timer_seconds == timestamp_green2)
+          breq      update_lights_green2          ; Skip to update_lights_green2
+
+          cpi       r16,timestamp_yellow2         ; if (timer_seconds == timestamp_yellow2)
+          breq      update_lights_yellow2         ; Skip to update_lights_yellow2
+
+          cpi       r16,timestamp_red2            ; if (timer_seconds == timestamp_red2)
+          breq      update_lights_allred          ; Skip to update_lights_red2
+
+          rjmp      update_lights_ret             ; else -> skip to return
+
+update_lights_green1:
+          call      clear_lights
+          ; Turn on green1
+          sbi       PINC,PC0
+          sbi       PINB,PB3
+          ; Turn on red2
+          sbi       PINC,PC5
+          sbi       PINB,PB2                       
+          rjmp      update_lights_ret
+
+update_lights_yellow1:
+          call      clear_lights
+          ; Turn on yellow1
+          sbi       PINC,PC1
+          sbi       PINB,PB4
+          ; Turn on red2
+          sbi       PINC,PC5
+          sbi       PINB,PB2        
+          rjmp      update_lights_ret
 
 update_lights_green2:
+          call      clear_lights
+          ; Turn on green2
+          sbi       PINC,PC3
+          sbi       PINB,PB1
+          ; Turn on red1
+          sbi       PINC,PC2
+          sbi       PINB,PB5
+          rjmp      update_lights_ret
 
 update_lights_yellow2:
-
-update_lights_red2:
-
-          ; Makes lights blink, simply for testing
-          sbi       PINC,PC0
-          sbi       PINC,PC1
-          sbi       PINC,PC2
-          sbi       PINC,PC3
+          call      clear_lights
+          ; Turn on yellow2
           sbi       PINC,PC4
-          sbi       PINC,PC5
           sbi       PINB,PB0
-          sbi       PINB,PB1
-          sbi       PINB,PB2
-          sbi       PINB,PB3
-          sbi       PINB,PB4
-          ;sbi       PINB,PB6
-          sbi       PIND,PD5
-          sbi       PIND,PD4
-          sbi       PIND,PD6
-          sbi       PIND,PD7
+          ; Turn on red1
+          sbi       PINC,PC2
+          sbi       PINB,PB5
+          rjmp      update_lights_ret
+
+update_lights_allred:
+          call      clear_lights
+          ; Turn on red1
+          sbi       PINC,PC2
+          sbi       PINB,PB5
+          ; Turn on red2
+          sbi       PINC,PC5
+          sbi       PINB,PB2 
+          rjmp      update_lights_ret
 
 update_lights_ret:
           pop       r16                           ; Pop old flags stored on stack

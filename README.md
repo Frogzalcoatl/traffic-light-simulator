@@ -4,8 +4,6 @@ Mike Collison, Lance Vixler, and Sahar Holmes.
 Two lanes of traffic; red, yellow, and green lights; independent crosswalk signals.
 
 ## Project Requirements
-> Type an X inside a set of brackets below to mark the item completed :D
-
 **1. Physical Input**
 - [ ] At least one physical input that a person or the environment changes: pushbutton, switch, potentiometer, or sensor.
 
@@ -18,10 +16,10 @@ Two lanes of traffic; red, yellow, and green lights; independent crosswalk signa
 count reaches 5 seconds (time decision). Two branches that test the same condition count as one decision.
 
 **3. Hardware Timer**
-- [ ] At least one AVR hardware timer. Polled or interrupt-driven are both fine.
+- [X] At least one AVR hardware timer. Polled or interrupt-driven are both fine.
 
 **4. Hardware Interrupt**
-- [ ] At least one hardware interrupt that is part of the system’s behavior: timer, external, or pin-change.
+- [X] At least one hardware interrupt that is part of the system’s behavior: timer, external, or pin-change.
 
 **5. Hardware Output**
-- [ ] At least one external device: LEDs, LCD, or 7 segment display, motor or servo, buzzer.
+- [X] At least one external device: LEDs, LCD, or 7 segment display, motor or servo, buzzer.

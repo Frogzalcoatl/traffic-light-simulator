@@ -20,16 +20,16 @@
 ;
 ; Green Light Set 1           =         PC0, PB3
 ; Yellow Light Set 1          =         PC1, PB4
-; Red Light Set 1             =         PC2, PB6
+; Red Light Set 1             =         PC2, PB6 (PB6 seemingly does not work, all instances are currently commented out)
 ; Green Light Set 2           =         PC3, PB1
 ; Yellow Light Set 2          =         PC4, PB0
 ; Red Light Set 2             =         PC5, PB2
 ;
-; Left Button                 =         PD2
+; Left Crosswalk Button       =         PD2
 ; Left Crosswalk Red Light    =         PD5
 ; Left Crosswalk Orange Light =         PD4
 ;
-; Right Button                =         PD3
+; Right Crosswalk Button      =         PD3
 ; Right Crosswalk Red Light   =         PD6
 ; Right Crosswalk Orange Light=         PD7
 ;
@@ -67,10 +67,12 @@ end_main:
 
 ; ----------------------------------------------------------------------
 input_setup:
-          cbi       DDRB,DDB4                     ; Make left crosswalk btn input
+          ; Left Crosswalk Button
+          cbi       DDRB,DDB4                     ; Input
           sbi       PORTB,PD4                     ; Pull-up
  
-          cbi       DDRB,DDB3                     ; Make right crosswalk btn input
+          ; Right Crosswalk Button
+          cbi       DDRB,DDB3                     ; Input
           sbi       PORTB,PD3                     ; Pull-up
 
           sbi       EIMSK,INT0                    ; Left crosswalk btn interrupt
@@ -83,14 +85,59 @@ input_setup:
 
 ; ----------------------------------------------------------------------
 output_setup:
-          sbi       DDRC,DDC2                     ; Make PC2 output
-          cbi       PORTC,PC2 
-
-          sbi       DDRC,DDC1                     ; Make PC1 output
-          cbi       PORTC,PC1
-
-          sbi       DDRC,DDC0                     ; Make PC0 output
+          ; Set all light ports to output mode
+          ; Green Light Set 1
+          sbi       DDRC,DDC0
           cbi       PORTC,PC0
+          sbi       DDRB,DDB3
+          cbi       PORTB,PB3
+
+          ; Yellow Light Set 1
+          sbi       DDRC,DDC1
+          cbi       PORTC,PC1
+          sbi       DDRB,DDB4
+          cbi       PORTB,PB4
+
+          ; Red Light Set 1
+          sbi       DDRC,DDC2
+          cbi       PORTC,PC2
+          ;sbi       DDRB,DDB6
+          ;cbi       PORTB,PB6
+
+          ; Green Light Set 2
+          sbi       DDRC,DDC3
+          cbi       PORTC,PC3
+          sbi       DDRB,DDB1
+          cbi       PORTB,PB1
+
+          ; Yellow Light Set 2
+          sbi       DDRC,DDC4
+          cbi       PORTC,PC4
+          sbi       DDRB,DDB0
+          cbi       PORTB,PB0
+
+          ; Red Light Set 2
+          sbi       DDRC,DDC5
+          cbi       PORTC,PC5
+          sbi       DDRB,DDB2
+          cbi       PORTB,PB2
+
+          ; Left Crosswalk Red Light
+          sbi       DDRD,DDD5
+          cbi       PORTD,PD5
+
+          ; Left Crosswalk Orange Light
+          sbi       DDRD,DDD4
+          cbi       PORTD,PD4
+
+          ; Right Crosswalk Red Light
+          sbi       DDRD,DDD6
+          cbi       PORTD,PD6
+
+          ; Right Crosswalk Orange Light
+          sbi       DDRD,DDD7
+          cbi       PORTD,PD7
+
           ret
 
 ; ----------------------------------------------------------------------
@@ -101,7 +148,7 @@ timer1_setup:
           sts       TCNT1L,r16
           
           ; Count up to match value
-          ldi       r16,HIGH(62499)               ; Value needed for one second
+          ldi       r16,HIGH(62499)               ; Value needed to set to one second
           sts       OCR1AH,r16
           ldi       r16,low(62499)
           sts       OCR1AL,r16
@@ -146,7 +193,7 @@ btn_right:
 update_lights:
           in        r16,SREG                      ; Save flags since they are altered below
           push      r16                           ; Push flags to stack
-
+          lds       r16,var_timer_seconds         ; Get current value of var_timer_seconds
 update_lights_green1:
           
 update_lights_yellow1:
@@ -160,10 +207,24 @@ update_lights_yellow2:
 update_lights_red2:
 
           ; Makes lights blink, simply for testing
-          sbi       PINC,PC2
-          sbi       PINC,PC1
           sbi       PINC,PC0
+          sbi       PINC,PC1
+          sbi       PINC,PC2
+          sbi       PINC,PC3
+          sbi       PINC,PC4
+          sbi       PINC,PC5
+          sbi       PINB,PB0
+          sbi       PINB,PB1
+          sbi       PINB,PB2
+          sbi       PINB,PB3
+          sbi       PINB,PB4
+          ;sbi       PINB,PB6
+          sbi       PIND,PD5
+          sbi       PIND,PD4
+          sbi       PIND,PD6
+          sbi       PIND,PD7
 
+update_lights_ret:
           pop       r16                           ; Pop old flags stored on stack
           out       SREG,r16                      ; Restore flags
           ret

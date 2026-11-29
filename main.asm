@@ -6,17 +6,6 @@
 ; Desc   : Two lanes of traffic; red, yellow, and green lights; independent crosswalk signals.
 ; ----------------------------------------------------------------------
 
-.equ var_timer_seconds = 0x0100                   ; Address of variable timer_seconds
-.equ var_left_pressed = 0x0101                    ; Address of variable left_pressed
-.equ var_right_pressed = 0x0102                   ; Address of variable right_pressed
-
-.equ timestamp_green1 = 0                         ; ON ->  Green Lights 1   and   Red Lights 2
-.equ timestamp_yellow1 = 5                        ; ON -> Yellow Lights 1   and   Red Lights 2
-.equ timestamp_red1 = 7                           ; ON ->    Red Lights 1   and   Red Lights 2
-.equ timestamp_green2 = 10                        ; ON ->  Green Lights 2   and   Red Lights 1
-.equ timestamp_yellow2 = 15                       ; ON -> Yellow Lights 2   and   Red Lights 1
-.equ timestamp_red2 = 17                          ; ON ->    Red Lights 2   and   Red Lights 1
-.equ timestamp_reset = 20                         ; Reset timer
 
 ; Pins
 ; ----------------------------------------------------------------------
@@ -38,25 +27,43 @@
 ;
 ; ----------------------------------------------------------------------
 
+
+; Variables
+; ----------------------------------------------------------------------
+.equ var_timer_seconds = 0x0100                   ; [int]     Address of variable timer_seconds
+.equ var_crosswalk1 = 0x0101                      ; [boolean] Address of variable crosswalk1 (left crosswalk)
+.equ var_crosswalk2 = 0x0102                      ; [boolean] Address of variable crosswalk2 (right crosswalk)
+
+.equ timestamp_green1 = 0                         ; ON ->  Green Lights 1   and   Red Lights 2
+.equ timestamp_yellow1 = 5                        ; ON -> Yellow Lights 1   and   Red Lights 2
+.equ timestamp_red1 = 7                           ; ON ->    Red Lights 1   and   Red Lights 2
+.equ timestamp_green2 = 10                        ; ON ->  Green Lights 2   and   Red Lights 1
+.equ timestamp_yellow2 = 15                       ; ON -> Yellow Lights 2   and   Red Lights 1
+.equ timestamp_red2 = 17                          ; ON ->    Red Lights 2   and   Red Lights 1
+.equ timestamp_reset = 20                         ; Reset timer
+; ----------------------------------------------------------------------
+
+
 ; Vector Table
 ; ----------------------------------------------------------------------
 .org 0x0000                                       ; Reset vector
           jmp       main
 .org INT0addr                                     ; Left crosswalk button
-          jmp       btn_left 
+          jmp       btn_left_isr 
 .org INT1addr                                     ; Right crosswalk button
-          jmp       btn_right
+          jmp       btn_right_isr
 .org OC1Aaddr                                     ; Timer/Counter1 Compare Match A
           jmp       t1_ctc_isr                    
 .org INT_VECTORS_SIZE                             ; End vector table
 ; ----------------------------------------------------------------------
 
+
 main:
           ; Setup stack pointer
-          ldi       r16,high(RAMEND)              ; Set high word of stack pointer to ram end
-          out       SPH,r16
-          ldi       r16,low(RAMEND)               ; Set low word of stack pointer to ram end
-          out       SPL,r16
+          ldi       r16,high(RAMEND)              ; Load high word of RAMEND to r16
+          out       SPH,r16                       ; Set high word of stack pointer to value in r16
+          ldi       r16,low(RAMEND)               ; Load low word of RAMEND to r16
+          out       SPL,r16                       ; Set low word of stack pointer to value in r16
 
           call      input_setup                   ; Setup crosswalk buttons
           call      output_setup                  ; Setup output ports for traffic lights
@@ -64,7 +71,9 @@ main:
 
           clr       r16                           ; Set r16=0
           sts       var_timer_seconds,r16         ; Init var_timer_seconds to 0
-          call      update_traffic_lights                 ; Set initial state of lights
+          sts       var_crosswalk1,r16            ; Init var_crosswalk1 to 0
+          sts       var_crosswalk2,r16            ; Init var_crosswalk2 to 0
+          call      update_traffic_lights         ; Set initial state of traffic lights
           sei                                     ; Enable global interrupts
 end_main:
           rjmp      end_main                      ; Infinite loop, awaiting interrupts
@@ -72,12 +81,12 @@ end_main:
 ; ----------------------------------------------------------------------
 input_setup:
           ; Left Crosswalk Button
-          cbi       DDRB,DDB4                     ; Input
-          sbi       PORTB,PD4                     ; Pull-up
+          cbi       DDRD,DDD2                     ; Input
+          sbi       PORTD,PD2                     ; Pull-up
  
           ; Right Crosswalk Button
-          cbi       DDRB,DDB3                     ; Input
-          sbi       PORTB,PD3                     ; Pull-up
+          cbi       DDRD,DDD3                     ; Input
+          sbi       PORTD,PD3                     ; Pull-up
 
           sbi       EIMSK,INT0                    ; Left crosswalk btn interrupt
           sbi       EIMSK,INT1                    ; Right crosswalk btn interrupt
@@ -90,53 +99,43 @@ input_setup:
 ; ----------------------------------------------------------------------
 output_setup:
           ; Set all light ports to output mode
-          ; Green Light Set 1
+          ; Green Lights 1
           sbi       DDRC,DDC0
           cbi       PORTC,PC0
-          sbi       DDRB,DDB3
-          cbi       PORTB,PB3
 
-          ; Yellow Light Set 1
+          ; Yellow Lights 1
           sbi       DDRC,DDC1
           cbi       PORTC,PC1
-          sbi       DDRB,DDB4
-          cbi       PORTB,PB4
 
-          ; Red Light Set 1
+          ; Red Lights 1
           sbi       DDRC,DDC2
           cbi       PORTC,PC2
 
-          ; Green Light Set 2
+          ; Green Lights 2
           sbi       DDRC,DDC3
           cbi       PORTC,PC3
-          sbi       DDRB,DDB1
-          cbi       PORTB,PB1
 
-          ; Yellow Light Set 2
+          ; Yellow Lights 2
           sbi       DDRC,DDC4
           cbi       PORTC,PC4
-          sbi       DDRB,DDB0
-          cbi       PORTB,PB0
 
-          ; Red Light Set 2
+          ; Red Lights 2
           sbi       DDRC,DDC5
           cbi       PORTC,PC5
-          sbi       DDRB,DDB2
-          cbi       PORTB,PB2
 
-          ; Left Crosswalk Red Light
+          ; Crosswalk1 Red Light
           sbi       DDRD,DDD5
           cbi       PORTD,PD5
 
-          ; Left Crosswalk Orange Light
+          ; Crosswalk1 Blue Light
           sbi       DDRD,DDD4
           cbi       PORTD,PD4
 
-          ; Right Crosswalk Red Light
+          ; Crosswalk2 Red Light
           sbi       DDRD,DDD6
           cbi       PORTD,PD6
 
-          ; Right Crosswalk Orange Light
+          ; Crosswalk2 Blue Light
           sbi       DDRD,DDD7
           cbi       PORTD,PD7
 
@@ -150,7 +149,7 @@ timer1_setup:
           sts       TCNT1L,r16
           
           ; Count up to match value
-          ldi       r16,HIGH(62499)               ; Value needed to set to one second
+          ldi       r16,HIGH(62499)               ; Value needed to set timer to one second
           sts       OCR1AH,r16
           ldi       r16,low(62499)
           sts       OCR1AL,r16
@@ -168,41 +167,58 @@ timer1_setup:
 
 ; ----------------------------------------------------------------------
 update_timer_seconds:
-          in        r16,SREG                      ; Save flags since they are altered below
-          push      r16                           ; Push flags to stack
-
           lds       r16,var_timer_seconds         ; Load current value of timer to r16
           inc       r16                           ; r16++
           cpi       r16,timestamp_reset           ; Compare r16 with timer length
-          brlo      update_timer_skip_reset       ; Skip if var_timer_seconds < timestamp_reset
+          brlo      update_timer_skip_reset       ; Skip next line if var_timer_seconds < timestamp_reset
           clr       r16                           ; Set r16 = 0
 update_timer_skip_reset:        
           sts       var_timer_seconds,r16         ; Store new value of var_timer_seconds to SRAM
-
-          pop       r16                           ; Pop old flags stored on stack
-          out       SREG,r16                      ; Restore flags
-          ret                                     ; Return from update_timer
+          ret                                     ; Return from update_timer_seconds
 
 ; ----------------------------------------------------------------------
-btn_left:
-          ldi       r16,1
-          sts       var_left_pressed,r16
-          reti                                    ; Return from btn_left
+check_crosswalk1:
+          lds       r16,var_crosswalk1            ; Load value of var_crosswalk1 to r16
+          tst       r16                           ; Check whether r16 is 0 (0 = false, not 0 = true)
+          breq      check_crosswalk1_ret          ; Return if button has not been pressed
+
+          cbi       PORTD,PD5                     ; Red light off
+
+          cbi       PORTD,PD4                     ; Reset blue light
+          sbi       PIND,PD4                      ; Blue light on
+check_crosswalk1_ret:
+          clr       r16                           ; Set r16=0
+          sts       var_crosswalk1,r16            ; Set var_crosswalk1=0 (false)                      
+          ret                                     ; Return from check_crosswalk1
 
 ; ----------------------------------------------------------------------
-btn_right:
-          ldi       r16,1
-          sts       var_right_pressed,r16
-          reti                                    ; Return from btn_right
+check_crosswalk2:
+          lds       r16,var_crosswalk2            ; Load value of var_crosswalk2 to r16
+          tst       r16                           ; Check whether r16 is 0 (0 = false, not 0 = true)
+          breq      check_crosswalk2_ret          ; Return if button has not been pressed
+
+          cbi       PORTD,PD6                     ; Red light off
+
+          cbi       PORTD,PD7                     ; Reset blue light
+          sbi       PIND,PD7                      ; Blue light on
+check_crosswalk2_ret:
+          clr       r16                           ; Set r16=0
+          sts       var_crosswalk2,r16            ; Set var_crosswalk2=0 (false)                      
+          ret                                     ; Return from check_crosswalk2
 
 ; ----------------------------------------------------------------------
-clear_crosswalk_lights:
-          cbi       PORTD,PD5
-          cbi       PORTD,PD4
-          cbi       PORTD,PD6
-          cbi       PORTD,PD7
-          ret
+reset_crosswalks:
+          ; crosswalk1
+          cbi       PORTD,PD5                     ; Reset red light
+          sbi       PIND,PD5                      ; Red light on
+          cbi       PORTD,PD4                     ; Blue light off
 
+          ; crosswalk2
+          cbi       PORTD,PD6                     ; Reset red light
+          sbi       PIND,PD6                      ; Red light on
+          cbi       PORTD,PD7                     ; Blue light off
+
+          ret                                     ; Return from reset_crosswalks
 ; ----------------------------------------------------------------------
 clear_traffic_lights:
           ; Turns all lights off
@@ -217,14 +233,9 @@ clear_traffic_lights:
           cbi       PORTB,PB2
           cbi       PORTB,PB3
           cbi       PORTB,PB4
-          ret                                     ; Return from clear_lights  
-
-; ----------------------------------------------------------------------
-update_crosswalk:
+          ret                                     ; Return from clear_traffic_lights  
 ; ----------------------------------------------------------------------
 update_traffic_lights:
-          in        r16,SREG                      ; Save flags since they are altered below
-          push      r16                           ; Push flags to stack
           lds       r16,var_timer_seconds         ; Get current value of var_timer_seconds
 
           cpi       r16,timestamp_green1          ; if (timer_seconds == timestamp_green1)
@@ -248,64 +259,63 @@ update_traffic_lights:
           rjmp      update_lights_ret             ; else -> skip to return
 
 update_lights_green1:
-          call      clear_traffic_lights
-          ; Turn on green1
-          sbi       PINC,PC0
-          sbi       PINB,PB3
-          ; Turn on red2
-          sbi       PINC,PC5
-          sbi       PINB,PB2                       
-          rjmp      update_lights_ret             ; Skip to end of func
+          call      clear_traffic_lights          ; Turn off all traffic lights
+          sbi       PINC,PC0                      ; Turn on green1
+          sbi       PINC,PC5                      ; Turn on red2
+          call      reset_crosswalks              ; Reset crosswalk lights
+          call      check_crosswalk1              ; Set crosswalk 1 to go if button has been pressed
+          rjmp      update_lights_ret             ; Skip to return
 
 update_lights_yellow1:
-          call      clear_traffic_lights
-          ; Turn on yellow1
-          sbi       PINC,PC1
-          sbi       PINB,PB4
-          ; Turn on red2
-          sbi       PINC,PC5
-          sbi       PINB,PB2        
-          rjmp      update_lights_ret             ; Skip to end of func
+          call      clear_traffic_lights          ; Turn off all traffic lights
+          sbi       PINC,PC1                      ; Turn on yellow1
+          sbi       PINC,PC5                      ; Turn on red2       
+          rjmp      update_lights_ret             ; Skip to return
 
 update_lights_green2:
-          call      clear_traffic_lights
-          ; Turn on green2
-          sbi       PINC,PC3
-          sbi       PINB,PB1
-          ; Turn on red1
-          sbi       PINC,PC2
-          sbi       PINB,PB5
-          rjmp      update_lights_ret             ; Skip to end of func
+          call      clear_traffic_lights          ; Turn off all traffic lights
+          sbi       PINC,PC3                      ; Turn on green2
+          sbi       PINC,PC2                      ; Turn on red1
+          call      reset_crosswalks              ; Reset crosswalk lights
+          call      check_crosswalk2              ; Set crosswalk 2 to go if button has been pressed
+          rjmp      update_lights_ret             ; Skip to return
 
 update_lights_yellow2:
-          call      clear_traffic_lights
-          ; Turn on yellow2
-          sbi       PINC,PC4
-          sbi       PINB,PB0
-          ; Turn on red1
-          sbi       PINC,PC2
-          sbi       PINB,PB5
-          rjmp      update_lights_ret             ; Skip to end of func
+          call      clear_traffic_lights          ; Turn off all traffic lights
+          sbi       PINC,PC4                      ; Turn on yellow2
+          sbi       PINC,PC2                      ; Turn on red1
+          rjmp      update_lights_ret             ; Skip to return
 
 update_lights_allred:
           call      clear_traffic_lights
-          ; Turn on red1
-          sbi       PINC,PC2
-          sbi       PINB,PB5
-          ; Turn on red2
-          sbi       PINC,PC5
-          sbi       PINB,PB2 
-          rjmp      update_lights_ret             ; Skip to end of func
+          sbi       PINC,PC2                      ; Turn on red1
+          sbi       PINC,PC5                      ; Turn on red2
+          call      reset_crosswalks              ; Reset crosswalk lights
+          rjmp      update_lights_ret             ; Skip to return
 
 update_lights_ret:
-          pop       r16                           ; Pop old flags stored on stack
-          out       SREG,r16                      ; Restore flags
           ret
 
 ; ----------------------------------------------------------------------
 t1_ctc_isr:                                       ; Occurs every one second
           push      r16                           ; Save r16 on stack (used inside functions below)
-          call      update_timer_seconds                  
-          call      update_traffic_lights
+          in        r16,SREG                      ; Save flags since they are altered below
+          push      r16                           ; Push flags to stack
+          call      update_timer_seconds          ; Updates value of var_timer_seconds        
+          call      update_traffic_lights         ; Updates state of lights based on var_timer_seconds
+          pop       r16                           ; Pop flags
+          out       SREG,r16                      ; Restore flags
           pop       r16                           ; Restore r16
-          reti                                    
+          reti                       
+
+; ----------------------------------------------------------------------
+btn_left_isr:
+          ldi       r16,1                         ; Load 1 to r16
+          sts       var_crosswalk1,r16            ; var_crosswalk1 = 1 (true)
+          reti                                    ; Return from btn_left_isr
+
+; ----------------------------------------------------------------------
+btn_right_isr:
+          ldi       r16,1                         ; Load 1 to r16
+          sts       var_crosswalk2,r16            ; var_crosswalk2 = 1 (true)
+          reti                                    ; Return from btn_right_isr             

@@ -21,10 +21,10 @@
 ; Right Crosswalk Button                =         PD3
 ;
 ; Left Crosswalk Red Light              =         PD4
-; Left Crosswalk Blue Light           =         PD5
+; Left Crosswalk Blue Light             =         PD5
 ;
 ; Right Crosswalk Red Light             =         PD6
-; Right Crosswalk Blue Light          =         PD7
+; Right Crosswalk Blue Light            =         PD7
 ;
 ; ----------------------------------------------------------------------
 

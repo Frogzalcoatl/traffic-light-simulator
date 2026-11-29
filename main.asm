@@ -10,20 +10,21 @@
 ; Pins
 ; ----------------------------------------------------------------------
 ;
-; Green Lights 1              =         PC0
-; Yellow Lights 1             =         PC1
-; Red Lights 1                =         PC2
-; Green Lights 2              =         PC3
-; Yellow Lights 2             =         PC4
-; Red Lights 2                =         PC5
+; Green Lights 1                        =         PC0
+; Yellow Lights 1                       =         PC1
+; Red Lights 1                          =         PC2
+; Green Lights 2                        =         PC3
+; Yellow Lights 2                       =         PC4
+; Red Lights 2                          =         PC5
 ;
-; Left Crosswalk Button       =         PD2
-; Left Crosswalk Red Light    =         PD5
-; Left Crosswalk Orange Light =         PD4
+; Left Crosswalk Button                 =         PD2
+; Right Crosswalk Button                =         PD3
 ;
-; Right Crosswalk Button      =         PD3
-; Right Crosswalk Red Light   =         PD6
-; Right Crosswalk Orange Light=         PD7
+; Left Crosswalk Red Light              =         PD4
+; Left Crosswalk Blue Light           =         PD5
+;
+; Right Crosswalk Red Light             =         PD6
+; Right Crosswalk Blue Light          =         PD7
 ;
 ; ----------------------------------------------------------------------
 
@@ -34,12 +35,13 @@
 .equ var_crosswalk1 = 0x0101                      ; [boolean] Address of variable crosswalk1 (left crosswalk)
 .equ var_crosswalk2 = 0x0102                      ; [boolean] Address of variable crosswalk2 (right crosswalk)
 
-.equ timestamp_green1 = 0                         ; ON ->  Green Lights 1   and   Red Lights 2
-.equ timestamp_yellow1 = 5                        ; ON -> Yellow Lights 1   and   Red Lights 2
-.equ timestamp_red1 = 7                           ; ON ->    Red Lights 1   and   Red Lights 2
-.equ timestamp_green2 = 10                        ; ON ->  Green Lights 2   and   Red Lights 1
-.equ timestamp_yellow2 = 15                       ; ON -> Yellow Lights 2   and   Red Lights 1
-.equ timestamp_red2 = 17                          ; ON ->    Red Lights 2   and   Red Lights 1
+                                                  ; Turned on:
+.equ timestamp_green1 = 0                         ; Green Lights 1 and Red Lights 2
+.equ timestamp_yellow1 = 5                        ; Yellow Lights 1 and Red Lights 2
+.equ timestamp_red1 = 7                           ; Red Lights 1 and Red Lights 2
+.equ timestamp_green2 = 10                        ; Green Lights 2 and Red Lights 1
+.equ timestamp_yellow2 = 15                       ; Yellow Lights 2 and Red Lights 1
+.equ timestamp_red2 = 17                          ; Red Lights 2 and Red Lights 1
 .equ timestamp_reset = 20                         ; Reset timer
 ; ----------------------------------------------------------------------
 
@@ -124,12 +126,12 @@ output_setup:
           cbi       PORTC,PC5
 
           ; Crosswalk1 Red Light
-          sbi       DDRD,DDD5
-          cbi       PORTD,PD5
-
-          ; Crosswalk1 Blue Light
           sbi       DDRD,DDD4
           cbi       PORTD,PD4
+
+          ; Crosswalk1 Blue Light
+          sbi       DDRD,DDD5
+          cbi       PORTD,PD5
 
           ; Crosswalk2 Red Light
           sbi       DDRD,DDD6
@@ -182,10 +184,10 @@ check_crosswalk1:
           tst       r16                           ; Check whether r16 is 0 (0 = false, not 0 = true)
           breq      check_crosswalk1_ret          ; Return if button has not been pressed
 
-          cbi       PORTD,PD5                     ; Red light off
+          cbi       PORTD,PD4                     ; Red light off
 
-          cbi       PORTD,PD4                     ; Reset blue light
-          sbi       PIND,PD4                      ; Blue light on
+          cbi       PORTD,PD5                     ; Reset blue light
+          sbi       PIND,PD5                      ; Blue light on
 check_crosswalk1_ret:
           clr       r16                           ; Set r16=0
           sts       var_crosswalk1,r16            ; Set var_crosswalk1=0 (false)                      
@@ -209,9 +211,9 @@ check_crosswalk2_ret:
 ; ----------------------------------------------------------------------
 reset_crosswalks:
           ; crosswalk1
-          cbi       PORTD,PD5                     ; Reset red light
-          sbi       PIND,PD5                      ; Red light on
-          cbi       PORTD,PD4                     ; Blue light off
+          cbi       PORTD,PD4                     ; Reset red light
+          sbi       PIND,PD4                      ; Red light on
+          cbi       PORTD,PD5                     ; Blue light off
 
           ; crosswalk2
           cbi       PORTD,PD6                     ; Reset red light

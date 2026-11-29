@@ -5,10 +5,10 @@ Two lanes of traffic; red, yellow, and green lights; independent crosswalk signa
 
 ## Project Requirements
 **1. Physical Input**
-- [ ] At least one physical input that a person or the environment changes: pushbutton, switch, potentiometer, or sensor.
+- [X] At least one physical input that a person or the environment changes: pushbutton, switch, potentiometer, or sensor.
 
 **2. Two Different Logical Decisions** 
-- [ ] At least two separate decisions that change what the system does.
+- [X] At least two separate decisions that change what the system does.
   - At least one decision is based on a physical input.
   - The other can be based on time, a count, a stored state, or another input.
 
